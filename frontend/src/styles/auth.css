@@ -26,8 +26,9 @@
 .auth-kicker { font-size: 12.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--lime); margin-bottom: 16px; }
 .auth-visual-copy h2 { font-size: clamp(32px, 3.4vw, 48px); color: var(--white); letter-spacing: -0.04em; line-height: 1.04; }
 .auth-visual-copy p:last-child { margin-top: 16px; font-size: 16px; line-height: 1.6; }
-.auth-bridge { position: relative; margin-top: auto; margin-bottom: 28px; }
-.auth-bridge-svg { width: 100%; height: auto; }
+/* The cards have their own space above the bridge (padding-top), so they never cover the text. */
+.auth-bridge { position: relative; margin-top: auto; margin-bottom: 24px; padding-top: 236px; }
+.auth-bridge-svg { display: block; width: 100%; height: auto; max-height: 30vh; }
 .auth-seg { opacity: 0; transform-box: fill-box; transform-origin: center; animation: segIn .6s var(--ease) forwards; animation-delay: calc(.4s + var(--i) * .12s); }
 @keyframes segIn { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 .auth-cable { stroke-dasharray: 340; stroke-dashoffset: 340; animation: draw 1.4s var(--ease) .2s forwards; }
@@ -43,9 +44,28 @@
 .op-card strong { color: var(--white); font-size: 13.5px; font-weight: 600; }
 .op-cat { font-size: 11px; font-weight: 600; color: var(--lilac); }
 .op-budget { align-self: flex-start; margin-top: 4px; font-family: var(--font-head); font-size: 12px; font-weight: 700; color: var(--midnight); background: var(--lime); padding: 2px 7px; border-radius: 5px; }
-.op-card.c1 { top: -86px; left: 2%; animation-delay: -1s; }
-.op-card.c2 { top: -140px; right: 4%; animation-delay: -3s; }
-.op-card.c3 { top: -20px; right: 30%; animation-delay: -4.5s; }
+.op-card.c1 { top: 72px; left: 0; animation-delay: -1s; }
+.op-card.c2 { top: 10px; right: 0; animation-delay: -3s; }
+.op-card.c3 { top: 128px; left: calc(50% - 40px); animation-delay: -4.5s; }
+
+/* Shorter screens: smaller gaps and two cards */
+@media (max-height: 900px) {
+    .auth-visual-copy { margin-top: clamp(24px, 5vh, 48px); }
+    .auth-bridge { padding-top: 150px; margin-bottom: 16px; }
+    .auth-bridge-svg { max-height: 24vh; }
+    .op-card.c1 { top: 46px; }
+    .op-card.c3 { display: none; }
+}
+/* Narrow visual side (small laptops): smaller cards so two fit side by side */
+@media (max-width: 1200px) {
+    .op-card { width: 168px; padding: 10px 12px; }
+    .op-card strong { font-size: 12.5px; }
+}
+@media (max-height: 700px) {
+    .auth-visual-copy h2 { font-size: clamp(28px, 3vw, 38px); }
+    .auth-bridge { padding-top: 120px; }
+    .op-card.c1 { top: 30px; }
+}
 @keyframes float { 50% { transform: translateY(-10px); } }
 .auth-visual-foot { font-size: 13px; color: #7E84A0; }
 
