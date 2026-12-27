@@ -81,14 +81,14 @@ class TrainingController extends ApiController
     {
         $student = $request->user();
 
-        $query = TrainingApplication::with(['training.company', 'training.category'])->where('student_id', $student->id);
+        $query = TrainingApplication::with(['training.company', 'training.category'])->where('student_id', $student->id)->where('hidden_by_student', false);
         if (in_array($request->query('status'), TrainingApplication::STATUSES, true)) {
             $query->where('status', $request->query('status'));
         }
 
         $applications = $query->latest()->paginate($this->perPage($request, 8));
 
-        $counts = TrainingApplication::where('student_id', $student->id)
+        $counts = TrainingApplication::where('student_id', $student->id)->where('hidden_by_student', false)
             ->selectRaw('status, count(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status');
@@ -106,10 +106,18 @@ class TrainingController extends ApiController
 
     public function destroy(Request $request, int $id): JsonResponse
     {
-        $application = TrainingApplication::with('training.company')->where('student_id', $request->user()->id)->findOrFail($id);
+        $application = TrainingApplication::with('training.company')->where('student_id', $request->user()->id)
+            ->where('hidden_by_student', false)->findOrFail($id);
+
+        // A rejected application is only removed from the student's list (the company keeps its history).
+        if ($application->status === 'rejected') {
+            $application->update(['hidden_by_student' => true]);
+
+            return $this->success(null, 'The application was removed from your list.');
+        }
 
         if ($application->status !== 'pending') {
-            return $this->error('You can only delete an application while it is pending.', 409);
+            return $this->error('You can only delete an application while it is pending, or after it was not selected.', 409);
         }
 
         $training = $application->training;
@@ -125,6 +133,19 @@ class TrainingController extends ApiController
         return $this->success(null, 'Your application was deleted.');
     }
 
+    /** The certificate of a finished training (for the PDF). */
+    public function certificate(Request $request, int $id): JsonResponse
+    {
+        $application = TrainingApplication::where('student_id', $request->user()->id)
+            ->with(['training.company', 'student'])->findOrFail($id);
+
+        if ($application->status !== 'completed' || ! $application->certificate_code) {
+            return $this->error('The certificate is ready when the company marks the training as completed.', 409);
+        }
+
+        return $this->success($application->certificateData());
+    }
+
     private function row(TrainingApplication $application): array
     {
         $training = $application->training;
@@ -138,8 +159,10 @@ class TrainingController extends ApiController
             'company_note' => $application->company_note,
             // The company email is shown only after the student is accepted, to contact them.
             'company_email' => in_array($application->status, ['accepted', 'completed'], true) ? $training?->company?->email : null,
-            'can_delete' => $application->status === 'pending',
+            'can_delete' => in_array($application->status, ['pending', 'rejected'], true),
             'completed_at' => $this->iso($application->completed_at),
+            'certificate_code' => $application->certificate_code,
+            'certificate_url' => $application->certificateUrl(),
             'created_at' => $this->iso($application->created_at),
             'training' => $training ? TrainingPresenter::card($training) : null,
         ];

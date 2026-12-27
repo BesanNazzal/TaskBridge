@@ -63,6 +63,9 @@ const CompanyTasks = () => {
   const [editId, setEditId] = useState(null)
   const [form, setForm] = useState(emptyForm)
   const [skills, setSkills] = useState([])
+  // Budget limits from the admin settings, and the commission rules for the preview
+  const [budgetRules, setBudgetRules] = useState({ min: 5, max: 2000, per_day: 2 })
+  const [commissionRules, setCommissionRules] = useState([])
   const [tools, setTools] = useState([])
   const [languages, setLanguages] = useState([])
   const [errors, setErrors] = useState({})
@@ -102,6 +105,8 @@ const CompanyTasks = () => {
         const result = await axios.get(API_URL + '/company/tasks/options', { headers: { Authorization: `Bearer ${token}` } })
         setCategories(result.data.data.categories)
         setSkillOptions(result.data.data.skills)
+        setBudgetRules(result.data.data.budget)
+        setCommissionRules(result.data.data.commission_rules || [])
       } catch (err) {
         console.log(err)
       }
@@ -204,6 +209,18 @@ const CompanyTasks = () => {
     setDeleteTask(null)
     setSaving(false)
   }
+
+  // What the student gets from the budget the company typed (same rules as the payment).
+  const budgetPreview = () => {
+    const amount = Number(form.budget)
+    if (!amount || amount <= 0) return null
+    const rule = commissionRules.find((r) => amount >= r.min_amount && (r.max_amount === null || amount <= r.max_amount))
+    const percentage = rule ? rule.percentage : 0
+    const commission = Math.round(amount * percentage) / 100
+    return { percentage: percentage, commission: commission, student: amount - commission }
+  }
+  const preview = budgetPreview()
+  const lowestForDays = form.estimated_days ? Math.max(budgetRules.min, Number(form.estimated_days) * budgetRules.per_day) : null
 
   return (
     <>
@@ -523,13 +540,26 @@ const CompanyTasks = () => {
                 <input
                   className='input'
                   type='number'
-                  min='5'
+                  min={budgetRules.min}
+                  max={budgetRules.max}
                   step='0.01'
                   name='budget'
                   value={form.budget}
                   onChange={handleChange}
                 />
                 <p className='field-error'>{errors.budget}</p>
+                <p className='hint'>
+                  From {formatMoney(budgetRules.min)} to {formatMoney(budgetRules.max)}
+                  {lowestForDays
+                    ? ' · at least ' + formatMoney(lowestForDays) + ' for ' + form.estimated_days + ' days of work'
+                    : ''}
+                </p>
+                {preview && (
+                  <p className='budget-preview'>
+                    The student gets <strong>{formatMoney(preview.student)}</strong> · TaskBridge commission{' '}
+                    {formatMoney(preview.commission)} ({preview.percentage}%)
+                  </p>
+                )}
               </div>
               <div className={errors.deadline ? 'field has-error' : 'field'}>
                 <label className='label'>Deadline</label>

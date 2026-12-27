@@ -13,5 +13,9 @@ class SettingSeeder extends Seeder
         Setting::firstOrCreate(['key' => 'platform_name'], ['value' => 'TaskBridge']);
         Setting::firstOrCreate(['key' => 'platform_currency'], ['value' => config('taskbridge.currency', 'JOD')]);
         Setting::firstOrCreate(['key' => 'support_email'], ['value' => 'support@taskbridge.example']);
+        // Budget rules for new tasks (the admin can change them in Settings)
+        Setting::firstOrCreate(['key' => 'task_budget_min'], ['value' => '5.00']);
+        Setting::firstOrCreate(['key' => 'task_budget_max'], ['value' => '2000.00']);
+        Setting::firstOrCreate(['key' => 'task_budget_per_day'], ['value' => '2.00']);
     }
 }

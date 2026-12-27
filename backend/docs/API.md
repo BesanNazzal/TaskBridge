@@ -253,6 +253,17 @@ Training application statuses: `pending` → `accepted` → `completed` (added t
 | PATCH | `/notifications/{id}/read` | Mark one as read |
 | POST | `/notifications/read-all` | Mark all as read |
 
+## Training certificates
+
+When a company marks a training as completed, the student gets a certificate with a number like `TB-7KQ2-M9XA`.
+
+| Method | URL | What it does |
+|---|---|---|
+| GET | `/member/training-applications/{id}/certificate` | The student's certificate data (for the PDF) |
+| GET | `/certificates/{code}` | Public check for universities and employers (no login, no email or phone shown) |
+
+The website page for the check is `/verify/{code}`. A company cannot mark a training as finished before its start date.
+
 ## Messages (any signed-in user)
 
 Who can start a conversation: a student or company -> the admin team; a student -> a company (from one of its tasks);

@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\ApiController;
 use App\Models\CommissionRule;
 use App\Models\Setting;
 use App\Services\CommissionCalculator;
+use App\Support\TaskBudget;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -97,6 +98,29 @@ class SettingController extends ApiController
     }
 
     /* -------------------------- Commission rules --------------------------- */
+
+    /** The budget rules for new tasks (lowest, highest, lowest per estimated day). */
+    public function taskBudget(): JsonResponse
+    {
+        return $this->success(TaskBudget::limits());
+    }
+
+    public function updateTaskBudget(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'min' => ['required', 'numeric', 'decimal:0,2', 'min:1', 'max:100000'],
+            'max' => ['required', 'numeric', 'decimal:0,2', 'gt:min', 'max:100000'],
+            'per_day' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:1000'],
+        ], [
+            'max.gt' => 'The highest budget must be more than the lowest budget.',
+        ], ['per_day' => 'lowest budget per day']);
+
+        Setting::set('task_budget_min', number_format((float) $data['min'], 2, '.', ''));
+        Setting::set('task_budget_max', number_format((float) $data['max'], 2, '.', ''));
+        Setting::set('task_budget_per_day', number_format((float) $data['per_day'], 2, '.', ''));
+
+        return $this->success(TaskBudget::limits(), 'Task budget rules saved. They apply to new and edited tasks.');
+    }
 
     public function commissions(CommissionCalculator $calculator): JsonResponse
     {

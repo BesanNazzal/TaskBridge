@@ -49,7 +49,8 @@ const PublicLayout = () => {
         <Outlet />
       </main>
       <footer className='public-foot'>
-        © {new Date().getFullYear()} TaskBridge · Bridge the gap between talent and opportunity.
+        © {new Date().getFullYear()} TaskBridge · Bridge the gap between talent and opportunity. ·{' '}
+        <Link to='/verify'>Check a certificate</Link>
       </footer>
     </div>
   )

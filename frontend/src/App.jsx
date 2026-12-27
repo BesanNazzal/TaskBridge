@@ -16,6 +16,7 @@ import TaskDetails from './pages/public/TaskDetails'
 import PublicPortfolio from './pages/public/PublicPortfolio'
 import PublicTrainings from './pages/public/Trainings'
 import TrainingDetails from './pages/public/TrainingDetails'
+import VerifyCertificate from './pages/public/VerifyCertificate'
 
 // Student pages
 import MemberLayout from './layouts/MemberLayout'
@@ -72,6 +73,8 @@ function App() {
         <Route path='/tasks/:slug' element={<TaskDetails />} />
         <Route path='/trainings' element={<PublicTrainings />} />
         <Route path='/trainings/:slug' element={<TrainingDetails />} />
+        <Route path='/verify' element={<VerifyCertificate />} />
+        <Route path='/verify/:code' element={<VerifyCertificate />} />
         <Route path='/portfolio/:slug' element={<PublicPortfolio />} />
       </Route>
 

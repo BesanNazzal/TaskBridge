@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { useEffect, useState } from 'react'
-import { BadgePercent, KeyRound, Plus, Trash2, UserCog } from 'lucide-react'
+import { BadgePercent, Coins, KeyRound, Plus, Trash2, UserCog } from 'lucide-react'
 import { API_URL } from '../../config'
 import { formatMoney, getErrorMessage, getFieldErrors } from '../../utils'
 import Avatar from '../../components/Avatar'
@@ -31,6 +31,11 @@ const Settings = () => {
   const [savingRules, setSavingRules] = useState(false)
   const [previewAmount, setPreviewAmount] = useState('40')
 
+  // Task budget rules
+  const [budget, setBudget] = useState({ min: '', max: '', per_day: '' })
+  const [budgetErrors, setBudgetErrors] = useState({})
+  const [savingBudget, setSavingBudget] = useState(false)
+
   useEffect(() => {
     const getProfile = async () => {
       try {
@@ -50,9 +55,35 @@ const Settings = () => {
         setToast({ type: 'error', text: getErrorMessage(err) })
       }
     }
+    const getBudget = async () => {
+      try {
+        const result = await axios.get(API_URL + '/admin/settings/task-budget', { headers: { Authorization: `Bearer ${token}` } })
+        setBudget(result.data.data)
+      } catch (err) {
+        setToast({ type: 'error', text: getErrorMessage(err) })
+      }
+    }
     getProfile()
     getRules()
+    getBudget()
   }, [])
+
+  const saveBudget = async (e) => {
+    e.preventDefault()
+    setSavingBudget(true)
+    setBudgetErrors({})
+    try {
+      const result = await axios.put(API_URL + '/admin/settings/task-budget', budget, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      setBudget(result.data.data)
+      setToast({ type: 'success', text: result.data.message })
+    } catch (err) {
+      if (err.response && err.response.status === 422) setBudgetErrors(err.response.data.errors || {})
+      else setToast({ type: 'error', text: getErrorMessage(err) })
+    }
+    setSavingBudget(false)
+  }
 
   const saveProfile = async (e) => {
     e.preventDefault()
@@ -157,6 +188,9 @@ const Settings = () => {
         </a>
         <a href='#commissions'>
           <BadgePercent size={18} /> Commission rules
+        </a>
+        <a href='#task-budget'>
+          <Coins size={18} /> Task budget
         </a>
       </nav>
 
@@ -434,6 +468,66 @@ const Settings = () => {
               <div className='form-actions mt-16'>
                 <button className='btn btn-primary' type='submit' disabled={savingRules}>
                   {savingRules ? 'Saving...' : 'Save commission rules'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        {/* Task budget rules */}
+        <section className='card settings-section' id='task-budget'>
+          <div className='card-head'>
+            <div>
+              <h2>Task budget</h2>
+              <p>Checked every time a company adds or edits a task.</p>
+            </div>
+          </div>
+          <div className='card-body'>
+            <form onSubmit={saveBudget}>
+              <div className='form-grid cols-3'>
+                <div className={budgetErrors.min ? 'field has-error' : 'field'}>
+                  <label className='label'>Lowest budget ({localStorage.getItem('currency') || 'JOD'})</label>
+                  <input
+                    className='input'
+                    type='number'
+                    min='0'
+                    step='0.01'
+                    value={budget.min}
+                    onChange={(e) => setBudget({ ...budget, min: e.target.value })}
+                  />
+                  <p className='hint'>The least a company can pay for a task.</p>
+                  {budgetErrors.min && <p className='field-error'>{budgetErrors.min[0]}</p>}
+                </div>
+                <div className={budgetErrors.max ? 'field has-error' : 'field'}>
+                  <label className='label'>Highest budget ({localStorage.getItem('currency') || 'JOD'})</label>
+                  <input
+                    className='input'
+                    type='number'
+                    min='0'
+                    step='0.01'
+                    value={budget.max}
+                    onChange={(e) => setBudget({ ...budget, max: e.target.value })}
+                  />
+                  <p className='hint'>TaskBridge is for small tasks, so keep this low.</p>
+                  {budgetErrors.max && <p className='field-error'>{budgetErrors.max[0]}</p>}
+                </div>
+                <div className={budgetErrors.per_day ? 'field has-error' : 'field'}>
+                  <label className='label'>Lowest budget per day ({localStorage.getItem('currency') || 'JOD'})</label>
+                  <input
+                    className='input'
+                    type='number'
+                    min='0'
+                    step='0.01'
+                    value={budget.per_day}
+                    onChange={(e) => setBudget({ ...budget, per_day: e.target.value })}
+                  />
+                  <p className='hint'>For each estimated day of work. 0 turns this check off.</p>
+                  {budgetErrors.per_day && <p className='field-error'>{budgetErrors.per_day[0]}</p>}
+                </div>
+              </div>
+              <div className='form-actions mt-16'>
+                <button className='btn btn-primary' type='submit' disabled={savingBudget}>
+                  {savingBudget ? 'Saving...' : 'Save budget rules'}
                 </button>
               </div>
             </form>

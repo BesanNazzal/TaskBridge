@@ -1,12 +1,14 @@
 import axios from 'axios'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Building2, Clock3, ExternalLink, Info, Mail, Trash2 } from 'lucide-react'
+import { Award, Building2, Clock3, Copy, ExternalLink, Info, Mail, Trash2 } from 'lucide-react'
 import { API_URL } from '../../config'
 import { formatDate, getErrorMessage } from '../../utils'
 import Badge from '../../components/Badge'
 import ConfirmBox from '../../components/ConfirmBox'
 import Pagination from '../../components/Pagination'
+import CertificatePdf from '../../components/pdf/CertificatePdf'
+import { downloadPdf, fileNameFrom } from '../../components/pdf'
 
 const tabs = [
   { value: '', label: 'All', countKey: 'all' },
@@ -20,7 +22,7 @@ const tabs = [
 const help = {
   pending: 'The company has not answered yet. You can still delete it.',
   accepted: 'You are in! Contact the company by email to start.',
-  completed: 'You finished this training. It is in your portfolio.',
+  completed: 'You finished this training. Download your certificate, and share its check link with your university or employer.',
   rejected: 'The company chose other students this time. Try another training.',
 }
 
@@ -36,6 +38,10 @@ const TrainingApplications = ({ setToast }) => {
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState(null)
   const [saving, setSaving] = useState(false)
+  // The certificate being turned into a PDF
+  const [certificate, setCertificate] = useState(null)
+  const [downloading, setDownloading] = useState(null)
+  const certificateRef = useRef(null)
 
   const getApplications = async () => {
     setLoading(true)
@@ -57,6 +63,35 @@ const TrainingApplications = ({ setToast }) => {
   useEffect(() => {
     getApplications()
   }, [status, page])
+
+  const downloadCertificate = async (application) => {
+    setDownloading(application.id)
+    try {
+      const result = await axios.get(API_URL + '/member/training-applications/' + application.id + '/certificate', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      setCertificate(result.data.data)
+      // Wait a moment so React draws the certificate, then make the PDF.
+      setTimeout(async () => {
+        await downloadPdf(certificateRef.current, 'certificate-' + fileNameFrom(result.data.data.training.title) + '.pdf', {
+          orientation: 'landscape',
+        })
+        setDownloading(null)
+      }, 300)
+    } catch (err) {
+      setToast({ type: 'error', text: getErrorMessage(err) })
+      setDownloading(null)
+    }
+  }
+
+  const copyLink = async (url) => {
+    try {
+      await navigator.clipboard.writeText(url)
+      setToast({ type: 'success', text: 'Check link copied. Send it to your university or employer.' })
+    } catch (err) {
+      setToast({ type: 'error', text: url })
+    }
+  }
 
   const deleteApplication = async () => {
     setSaving(true)
@@ -124,6 +159,11 @@ const TrainingApplications = ({ setToast }) => {
               <p className={'status-help ' + application.status}>
                 <Info size={15} /> {help[application.status]}
               </p>
+              {application.certificate_code && (
+                <p className='cert-line'>
+                  Certificate No. <strong>{application.certificate_code}</strong>
+                </p>
+              )}
               <p className='my-app-text'>{application.cover_letter}</p>
               {application.company_note && (
                 <div className='company-reply'>
@@ -145,8 +185,27 @@ const TrainingApplications = ({ setToast }) => {
                     <Mail size={14} /> {application.company_email}
                   </a>
                 )}
+                {application.status === 'completed' && application.certificate_code && (
+                  <>
+                    <button
+                      className='btn btn-primary btn-sm'
+                      type='button'
+                      disabled={downloading === application.id}
+                      onClick={() => downloadCertificate(application)}
+                    >
+                      <Award size={14} /> {downloading === application.id ? 'Preparing...' : 'Download certificate'}
+                    </button>
+                    <button
+                      className='btn btn-outline btn-sm'
+                      type='button'
+                      onClick={() => copyLink(application.certificate_url)}
+                    >
+                      <Copy size={14} /> Copy check link
+                    </button>
+                  </>
+                )}
                 {application.status === 'completed' && (
-                  <Link className='btn btn-outline btn-sm' to='/member/portfolio'>
+                  <Link className='btn btn-ghost btn-sm' to='/member/portfolio'>
                     See it in my portfolio
                   </Link>
                 )}
@@ -170,13 +229,23 @@ const TrainingApplications = ({ setToast }) => {
         <Pagination meta={meta} onChange={setPage} />
       </div>
 
+      {certificate && (
+        <div className='cert-holder' aria-hidden='true'>
+          <div ref={certificateRef}>
+            <CertificatePdf certificate={certificate} />
+          </div>
+        </div>
+      )}
+
       {deleting && (
         <ConfirmBox
           title='Delete this application?'
           message={
-            'Your application for "' +
-            (deleting.training ? deleting.training.title : '') +
-            '" will be deleted and the company will be told.'
+            deleting.status === 'rejected'
+              ? 'The application for "' + (deleting.training ? deleting.training.title : '') + '" will be removed from your list.'
+              : 'Your application for "' +
+                (deleting.training ? deleting.training.title : '') +
+                '" will be deleted and the company will be told.'
           }
           confirmText='Delete application'
           danger

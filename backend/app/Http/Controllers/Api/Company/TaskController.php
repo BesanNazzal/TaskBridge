@@ -6,7 +6,9 @@ use App\Http\Controllers\Api\ApiController;
 use App\Models\Application;
 use App\Models\Category;
 use App\Models\Skill;
+use App\Models\Setting;
 use App\Models\Task;
+use App\Support\TaskBudget;
 use App\Notifications\TaskBridgeNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -67,6 +69,8 @@ class TaskController extends ApiController
         return $this->success([
             'categories' => $categories,
             'skills' => $skills,
+            'budget' => TaskBudget::limits(),
+            'commission_rules' => TaskBudget::commissionRules(),
         ]);
     }
 
@@ -153,13 +157,16 @@ class TaskController extends ApiController
     /** The same rules are used when adding and when editing a task. */
     private function validateTask(Request $request): array
     {
-        return $request->validate([
+        $limits = TaskBudget::limits();
+        $currency = Setting::currency();
+
+        $data = $request->validate([
             'title' => ['required', 'string', 'min:5', 'max:255'],
             'category_id' => ['required', Rule::exists('categories', 'id')->where('is_active', true)],
             'description' => ['required', 'string', 'min:30', 'max:5000'],
             'requirements' => ['required', 'string', 'min:10', 'max:5000'],
             'expected_deliverables' => ['required', 'string', 'min:10', 'max:3000'],
-            'budget' => ['required', 'numeric', 'min:5', 'max:100000'],
+            'budget' => ['required', 'numeric', 'decimal:0,2', 'min:'.$limits['min'], 'max:'.$limits['max']],
             'deadline' => ['required', 'date', 'after:today'],
             'estimated_days' => ['nullable', 'integer', 'min:1', 'max:365'],
             'required_skills' => ['nullable', 'array', 'max:10'],
@@ -172,6 +179,9 @@ class TaskController extends ApiController
             'coding_example' => ['nullable', 'string', 'max:10000'],
             'status' => ['nullable', Rule::in(['draft', 'open'])], // empty = publish now
         ], [
+            'budget.decimal' => 'Use at most 2 numbers after the decimal point.',
+            'budget.min' => 'The budget must be at least '.$currency.' '.number_format($limits['min'], 2).'.',
+            'budget.max' => 'The budget can be at most '.$currency.' '.number_format($limits['max'], 2).'. TaskBridge is for small tasks.',
             'category_id.required' => 'Please choose a category.',
             'category_id.exists' => 'Please choose a category from the list.',
             'deadline.after' => 'The deadline must be a date in the future.',
@@ -181,6 +191,19 @@ class TaskController extends ApiController
             'workflow_instructions' => 'workflow instructions',
             'coding_example' => 'coding example',
         ]);
+
+        // A long task must not be paid too little: at least the "per day" amount for each estimated day.
+        if (! empty($data['estimated_days'])) {
+            $days = (int) $data['estimated_days'];
+            $lowest = TaskBudget::lowestFor($days);
+            if ((float) $data['budget'] < $lowest) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'budget' => 'The budget is too low for the time this task needs. For '.$days.' '.($days === 1 ? 'day' : 'days').' of work, use at least '.$currency.' '.number_format($lowest, 2).'.',
+                ]);
+            }
+        }
+
+        return $data;
     }
 
     /** Copies the form values onto the task. */

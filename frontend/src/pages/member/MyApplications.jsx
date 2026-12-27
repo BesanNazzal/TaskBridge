@@ -223,6 +223,11 @@ const MyApplications = () => {
                       </button>
                     </>
                   )}
+                  {application.status === 'rejected' && application.can_delete && (
+                    <button className='btn btn-danger-soft btn-sm' type='button' onClick={() => setDeleting(application)}>
+                      <Trash2 size={14} /> Delete
+                    </button>
+                  )}
                 </div>
               </article>
             ))}
@@ -279,9 +284,11 @@ const MyApplications = () => {
         <ConfirmBox
           title='Delete this application?'
           message={
-            'Your application for "' +
-            (deleting.task ? deleting.task.title : '') +
-            '" will be deleted and the company will be told.'
+            deleting.status === 'rejected'
+              ? 'The application for "' + (deleting.task ? deleting.task.title : '') + '" will be removed from your list.'
+              : 'Your application for "' +
+                (deleting.task ? deleting.task.title : '') +
+                '" will be deleted and the company will be told.'
           }
           confirmText='Delete application'
           danger

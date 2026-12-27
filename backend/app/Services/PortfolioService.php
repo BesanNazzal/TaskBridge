@@ -54,6 +54,25 @@ class PortfolioService
         return $student->portfolio_slug;
     }
 
+    /**
+     * The public portfolio link that companies see with an application.
+     * Null when the portfolio is empty (no projects, no skills and no summary),
+     * so a company never opens an empty page.
+     */
+    public function linkForCompanies(?User $student): ?string
+    {
+        $portfolio = $student?->portfolio;
+        if (! $portfolio) {
+            return null;
+        }
+        $filled = ! empty($portfolio->completed_projects) || ! empty($portfolio->skills) || trim((string) $portfolio->professional_summary) !== '';
+        if (! $filled) {
+            return null;
+        }
+
+        return rtrim(config('taskbridge.frontend_url'), '/').'/portfolio/'.$this->makeSlug($student);
+    }
+
     /** The skill names of a student, e.g. ['Figma', 'Laravel']. */
     public function skillNames(User $student): array
     {

@@ -227,7 +227,7 @@ const CompanyTrainings = () => {
     complete: {
       title: 'Did the student finish the training?',
       button: 'Mark as completed',
-      message: 'The training is added to the student\u2019s portfolio and they get a notification.',
+      message: 'The student gets a certificate with a number anyone can check, and the training is added to their portfolio.',
     },
   }
 
@@ -539,7 +539,17 @@ const CompanyTrainings = () => {
                           </button>
                         )}
                         {application.status === 'completed' && (
-                          <small className='muted'>Finished on {formatDate(application.completed_at)}</small>
+                          <small className='muted'>
+                            Finished on {formatDate(application.completed_at)}
+                            {application.certificate_code && (
+                              <>
+                                {' · Certificate '}
+                                <a href={'/verify/' + application.certificate_code} target='_blank' rel='noreferrer'>
+                                  {application.certificate_code}
+                                </a>
+                              </>
+                            )}
+                          </small>
                         )}
                       </div>
                     )}

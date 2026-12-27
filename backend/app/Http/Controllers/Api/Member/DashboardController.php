@@ -48,7 +48,7 @@ class DashboardController extends ApiController
         $changesTask = $myTasks->where('status', 'changes_requested')->sortBy('deadline')->first();
 
         // ---- Applications by status ----
-        $applicationCounts = Application::where('student_id', $student->id)
+        $applicationCounts = Application::where('student_id', $student->id)->where('hidden_by_student', false)
             ->selectRaw('status, count(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status');

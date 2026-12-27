@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\Admin\TrainingController as AdminTrainingController
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\Company;
 use App\Http\Controllers\Api\Member;
+use App\Http\Controllers\Api\CertificateController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PublicController;
@@ -37,6 +38,7 @@ Route::get('/tasks/{slug}', [PublicController::class, 'task']);
 Route::get('/trainings', [TrainingController::class, 'index']);
 Route::get('/trainings/filters', [TrainingController::class, 'filters']);
 Route::get('/trainings/{slug}', [TrainingController::class, 'show']);
+Route::get('/certificates/{code}', [CertificateController::class, 'show'])->middleware('throttle:60,1');
 Route::get('/portfolios/{slug}', [Member\PortfolioController::class, 'publicShow']);
 
 // Stripe calls this by itself after a payment (checked with the Stripe signature).
@@ -103,6 +105,8 @@ Route::prefix('admin')->middleware(['auth:sanctum', 'active', 'role:admin'])->gr
     Route::get('/settings/profile', [SettingController::class, 'profile']);
     Route::put('/settings/profile', [SettingController::class, 'updateProfile']);
     Route::put('/settings/password', [SettingController::class, 'updatePassword']);
+    Route::get('/settings/task-budget', [SettingController::class, 'taskBudget']);
+    Route::put('/settings/task-budget', [SettingController::class, 'updateTaskBudget']);
     Route::get('/settings/commissions', [SettingController::class, 'commissions']);
     Route::put('/settings/commissions', [SettingController::class, 'updateCommissions']);
 });
@@ -145,6 +149,7 @@ Route::prefix('member')->middleware(['auth:sanctum', 'active', 'role:member'])->
     // Trainings
     Route::get('/trainings/{id}/apply', [Member\TrainingController::class, 'form'])->whereNumber('id');
     Route::post('/trainings/{id}/apply', [Member\TrainingController::class, 'apply'])->whereNumber('id');
+    Route::get('/training-applications/{id}/certificate', [Member\TrainingController::class, 'certificate'])->whereNumber('id');
     Route::get('/training-applications', [Member\TrainingController::class, 'index']);
     Route::delete('/training-applications/{id}', [Member\TrainingController::class, 'destroy'])->whereNumber('id');
 

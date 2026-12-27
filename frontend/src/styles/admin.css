@@ -153,8 +153,11 @@
 .pagination-info strong { color: var(--text); font-weight: 600; }
 .pagination { display: flex; gap: 4px; align-items: center; }
 .page-btn { min-width: 34px; height: 34px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; display: grid; place-items: center; }
-.page-btn:hover:not([disabled]) { border-color: #CFD3DF; background: var(--canvas); }
-.page-btn.active { background: var(--midnight); border-color: var(--midnight); color: var(--lime); }
+.page-btn:hover:not([disabled]):not(.active) { border-color: var(--purple); color: var(--purple-deep); background: var(--purple-soft); }
+/* The page you are on keeps its colours, also on hover and click */
+.page-btn.active, .page-btn.active:hover, .page-btn.active:focus, .page-btn.active:active { background: var(--midnight); border-color: var(--midnight); color: var(--lime); cursor: default; }
+.page-btn:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+html[data-theme='dark'] .page-btn:hover:not([disabled]):not(.active) { color: var(--lilac); background: rgba(139, 92, 246, 0.16); }
 .page-btn[disabled] { opacity: .4; cursor: not-allowed; }
 .page-btn [data-lucide], .page-btn svg { width: 16px; height: 16px; }
 .page-gap { padding: 0 4px; color: var(--muted); }

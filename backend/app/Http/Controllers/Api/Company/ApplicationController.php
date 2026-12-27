@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Company;
 use App\Http\Controllers\Api\ApiController;
 use App\Models\Application;
 use App\Models\Task;
+use App\Services\PortfolioService;
 use App\Notifications\TaskBridgeNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,7 +31,7 @@ class ApplicationController extends ApiController
 
         $companyId = $request->user()->id;
 
-        $query = Application::with(['student', 'task'])
+        $query = Application::with(['student.portfolio', 'task'])
             ->whereHas('task', fn ($q) => $q->where('company_id', $companyId));
 
         if ($request->filled('status')) {
@@ -162,7 +163,7 @@ class ApplicationController extends ApiController
     /** Finds an application only if it belongs to one of the company's tasks. */
     private function findForCompany(Request $request, int $id): Application
     {
-        return Application::with(['student', 'task'])
+        return Application::with(['student.portfolio', 'task'])
             ->whereHas('task', fn ($q) => $q->where('company_id', $request->user()->id))
             ->findOrFail($id);
     }
@@ -207,6 +208,8 @@ class ApplicationController extends ApiController
                 'graduation_year' => $student?->graduation_year,
                 'bio' => $student?->bio,
                 'completed_tasks' => $student ? $student->assignedTasks()->whereIn('status', \App\Models\Task::PAID_BY_COMPANY)->count() : 0,
+                // Sent with every application, only when the portfolio has something in it.
+                'portfolio_url' => app(PortfolioService::class)->linkForCompanies($student),
             ],
             'task' => [
                 'id' => $task?->id,

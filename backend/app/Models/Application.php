@@ -13,7 +13,7 @@ class Application extends Model
 {
     public const STATUSES = ['pending', 'accepted', 'rejected'];
 
-    protected $fillable = ['task_id', 'student_id', 'cover_letter', 'proposed_solution', 'extra_links', 'status', 'company_feedback'];
+    protected $fillable = ['hidden_by_student', 'task_id', 'student_id', 'cover_letter', 'proposed_solution', 'extra_links', 'status', 'company_feedback'];
 
     protected function casts(): array
     {

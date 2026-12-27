@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { useEffect, useState } from 'react'
-import { Check, Eye, X } from 'lucide-react'
+import { Check, ExternalLink, Eye, X } from 'lucide-react'
 import { API_URL } from '../../config'
 import { formatDate, formatDateTime, formatMoney, getErrorMessage } from '../../utils'
 import Avatar from '../../components/Avatar'
@@ -193,6 +193,15 @@ const CompanyApplications = () => {
                 <Badge status={details.status} />
                 <span className='badge'>Sent {formatDateTime(details.created_at)}</span>
               </div>
+              {details.student.portfolio_url ? (
+                <a className='btn btn-outline btn-sm mt-8' href={details.student.portfolio_url} target='_blank' rel='noreferrer'>
+                  View portfolio <ExternalLink size={14} />
+                </a>
+              ) : (
+                <p className='muted mt-8' style={{ fontSize: 13 }}>
+                  This student has not filled in a portfolio yet.
+                </p>
+              )}
             </div>
           </div>
 
@@ -223,6 +232,14 @@ const CompanyApplications = () => {
             </div>
           </dl>
 
+          {details.student.bio && (
+            <section className='detail-block'>
+              <h4>About the student</h4>
+              <div className='detail-text' style={{ whiteSpace: 'pre-line' }}>
+                {details.student.bio}
+              </div>
+            </section>
+          )}
           <section className='detail-block'>
             <h4>Cover letter</h4>
             <div className='detail-text' style={{ whiteSpace: 'pre-line' }}>

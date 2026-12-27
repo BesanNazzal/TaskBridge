@@ -151,6 +151,7 @@ class TrainingTest extends TestCase
         // The company cannot delete a training after accepting students.
         $this->deleteJson('/api/company/trainings/'.$training->id)->assertStatus(409);
 
+        $training->update(['start_date' => now()->subWeeks(8)->toDateString()]); // the training took place
         $this->postJson('/api/company/training-applications/'.$mine->id.'/complete')->assertOk()
             ->assertJsonPath('data.status', 'completed');
 

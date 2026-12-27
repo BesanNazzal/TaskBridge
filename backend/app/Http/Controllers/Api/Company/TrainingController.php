@@ -191,6 +191,11 @@ class TrainingController extends ApiController
         if ($application->status !== 'accepted') {
             return $this->error('Only an accepted student can finish the training.', 409);
         }
+        // The certificate shows the dates, so a training cannot end before it starts.
+        $start = $application->training?->start_date;
+        if ($start && $start->isFuture()) {
+            return $this->error('This training starts on '.$start->format('j M Y').'. You can mark it as finished after it starts.', 409);
+        }
 
         $application->update([
             'status' => 'completed',
@@ -206,11 +211,11 @@ class TrainingController extends ApiController
         $application->student?->notify(new TaskBridgeNotification(
             'training_completed',
             'Training completed',
-            'You finished the training "'.$training->title.'". It was added to your portfolio.',
-            '/member/portfolio'
+            'You finished the training "'.$training->title.'". Your certificate is ready, and the training was added to your portfolio.',
+            '/member/applications?type=trainings'
         ));
 
-        return $this->success($this->applicant($application->fresh('student')), 'Training marked as completed. It was added to the student\'s portfolio.');
+        return $this->success($this->applicant($application->fresh('student')), 'Training marked as completed. The student got a certificate, and it was added to their portfolio.');
     }
 
     private function findMine(Request $request, int $id): Training
@@ -289,6 +294,8 @@ class TrainingController extends ApiController
             'links' => $application->links ?? [],
             'company_note' => $application->company_note,
             'completed_at' => $this->iso($application->completed_at),
+            'certificate_code' => $application->certificate_code,
+            'certificate_url' => $application->certificateUrl(),
             'created_at' => $this->iso($application->created_at),
             'student' => $student ? [
                 'id' => $student->id,
@@ -297,7 +304,7 @@ class TrainingController extends ApiController
                 'university' => $student->university,
                 'major' => $student->major,
                 'avatar_url' => $student->avatarUrl(),
-                'portfolio_url' => $student->portfolio_slug ? rtrim(config('taskbridge.frontend_url'), '/').'/portfolio/'.$student->portfolio_slug : null,
+                'portfolio_url' => app(PortfolioService::class)->linkForCompanies($student),
             ] : null,
         ];
     }

@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, Building2, Download, FileDown, MessageCircle, Send, Sparkles } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Building2, Download, MessageCircle, Send, Sparkles } from 'lucide-react'
 import { API_URL } from '../../config'
 import { formatDate, formatDateTime, formatMoney, getErrorMessage } from '../../utils'
 import { downloadPdf, fileNameFrom } from '../../components/pdf'
@@ -9,7 +9,6 @@ import Badge from '../../components/Badge'
 import Countdown, { deadlineState } from '../../components/Countdown'
 import FileList from '../../components/FileList'
 import MessageModal from '../../components/MessageModal'
-import PlanPdf from '../../components/pdf/PlanPdf'
 import SendWorkModal from '../../components/SendWorkModal'
 import TaskPdf from '../../components/pdf/TaskPdf'
 import Toast from '../../components/Toast'
@@ -27,7 +26,6 @@ const TaskDetail = () => {
 
   // The hidden pages that become PDF files.
   const taskPdfRef = useRef(null)
-  const planPdfRef = useRef(null)
 
   const getTask = async () => {
     try {
@@ -42,7 +40,7 @@ const TaskDetail = () => {
     getTask()
   }, [id])
 
-  // The AI reads the task and makes a plan. Then the plan downloads as a PDF.
+  // The AI reads the task and makes a plan, shown on this page.
   const analyze = async () => {
     setAnalyzing(true)
     try {
@@ -52,9 +50,7 @@ const TaskDetail = () => {
         { headers: { Authorization: `Bearer ${token}` } },
       )
       setTask(result.data.data)
-      setToast({ type: 'success', text: 'Your plan is ready. The PDF is downloading.' })
-      // Wait a moment so React shows the new plan, then make the PDF.
-      setTimeout(() => downloadPdf(planPdfRef.current, 'plan-' + fileNameFrom(result.data.data.title) + '.pdf'), 300)
+      setToast({ type: 'success', text: 'Your plan is ready. You can read it below.' })
     } catch (err) {
       setToast({ type: 'error', text: getErrorMessage(err) })
     }
@@ -110,15 +106,6 @@ const TaskDetail = () => {
         <button className='btn btn-dark' type='button' disabled={analyzing} onClick={analyze}>
           <Sparkles size={16} /> {analyzing ? 'The AI is analysing the task...' : plan ? 'Analyse again' : 'Analyse with AI'}
         </button>
-        {plan && (
-          <button
-            className='btn btn-outline'
-            type='button'
-            onClick={() => downloadPdf(planPdfRef.current, 'plan-' + fileNameFrom(task.title) + '.pdf')}
-          >
-            <FileDown size={16} /> Download my plan (PDF)
-          </button>
-        )}
         <button
           className='btn btn-outline'
           type='button'
@@ -298,11 +285,6 @@ const TaskDetail = () => {
         <div ref={taskPdfRef}>
           <TaskPdf task={task} />
         </div>
-        {plan && (
-          <div ref={planPdfRef}>
-            <PlanPdf task={task} plan={plan} />
-          </div>
-        )}
       </div>
 
       {askOpen && (

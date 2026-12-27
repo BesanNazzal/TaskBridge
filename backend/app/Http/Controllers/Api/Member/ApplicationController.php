@@ -79,14 +79,14 @@ class ApplicationController extends ApiController
         $student = $request->user();
         $status = $request->query('status');
 
-        $query = Application::with(['task.company', 'task.category'])->where('student_id', $student->id);
+        $query = Application::with(['task.company', 'task.category'])->where('student_id', $student->id)->where('hidden_by_student', false);
         if (in_array($status, ['pending', 'accepted', 'rejected'], true)) {
             $query->where('status', $status);
         }
 
         $applications = $query->latest()->paginate($this->perPage($request, 8));
 
-        $counts = Application::where('student_id', $student->id)
+        $counts = Application::where('student_id', $student->id)->where('hidden_by_student', false)
             ->selectRaw('status, count(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status');
@@ -137,8 +137,15 @@ class ApplicationController extends ApiController
     {
         $application = $this->findMine($request, $id);
 
+        // A rejected application is only removed from the student's list (the company keeps its history).
+        if ($application->status === 'rejected') {
+            $application->update(['hidden_by_student' => true]);
+
+            return $this->success(null, 'The application was removed from your list.');
+        }
+
         if ($application->status !== 'pending') {
-            return $this->error('You can only delete an application while it is pending.', 409);
+            return $this->error('You can only delete an application while it is pending, or after it was not selected.', 409);
         }
 
         $task = $application->task;
@@ -158,6 +165,7 @@ class ApplicationController extends ApiController
     {
         return Application::with(['task.company', 'task.category'])
             ->where('student_id', $request->user()->id)
+            ->where('hidden_by_student', false)
             ->findOrFail($id);
     }
 
@@ -199,6 +207,7 @@ class ApplicationController extends ApiController
             'extra_links' => $application->extra_links ?? [],
             'company_feedback' => $application->company_feedback,
             'can_edit' => $application->status === 'pending',
+            'can_delete' => in_array($application->status, ['pending', 'rejected'], true),
             'created_at' => $this->iso($application->created_at),
             'updated_at' => $this->iso($application->updated_at),
             'task' => $task ? TaskPresenter::card($task) : null,

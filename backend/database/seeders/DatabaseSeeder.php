@@ -30,6 +30,8 @@ class DatabaseSeeder extends Seeder
             NotificationSeeder::class, // sample notifications for companies
             TrainingSeeder::class, // training opportunities + applications (after the notifications)
             MessageSeeder::class, // sample conversations (admin, companies, students)
+            DemoStudentSeeder::class, // one student (Lina) with a task in every status, for presentations
+            DemoCompanySeeder::class, // one company (Petra Code Studio) full of tasks, payments and trainings
         ]);
     }
 }

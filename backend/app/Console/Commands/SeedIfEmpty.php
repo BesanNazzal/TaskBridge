@@ -19,7 +19,10 @@ class SeedIfEmpty extends Command
     public function handle(): int
     {
         if (User::query()->exists()) {
-            $this->info('The database already has data. Nothing to seed.');
+            $this->info('The database already has data.');
+            // Added later: the demo student and the demo company. Each one skips itself when its tasks already exist.
+            $this->call('db:seed', ['--class' => 'Database\\Seeders\\DemoStudentSeeder', '--force' => true]);
+            $this->call('db:seed', ['--class' => 'Database\\Seeders\\DemoCompanySeeder', '--force' => true]);
 
             return self::SUCCESS;
         }
