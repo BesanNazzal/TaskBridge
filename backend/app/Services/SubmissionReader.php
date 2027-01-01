@@ -116,19 +116,35 @@ class SubmissionReader
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $name = $zip->getNameIndex($i);
 
-            // Skip folders, library folders and files that are not code.
-            if (str_ends_with($name, '/') || $this->inSkippedFolder($name) || ! $this->isTextFile($name)) {
+            // Skip folders and library folders.
+            if (str_ends_with($name, '/') || $this->inSkippedFolder($name)) {
                 continue;
             }
 
-            $this->addText($zipName.' > '.$name, (string) $zip->getFromIndex($i));
+            $extension = $this->extension($name);
+
+            if ($this->isTextFile($name)) {
+                $this->addText($zipName.' > '.$name, (string) $zip->getFromIndex($i));
+            } elseif ($extension === 'docx' || isset(self::ATTACHMENT_TYPES[$extension])) {
+                if ($zip->statIndex($i)['size'] > self::MAX_ATTACHMENT_BYTES) {
+                    $this->skipped[] = $zipName.' > '.$name.' (too big)';
+                    continue;
+                }
+                $temp = tempnam(sys_get_temp_dir(), 'sub');
+                file_put_contents($temp, (string) $zip->getFromIndex($i));
+                $this->readFile($zipName.' > '.$name, $temp);
+                @unlink($temp);
+            } else {
+                $this->skipped[] = $zipName.' > '.$name.' (this file type cannot be read)';
+                continue;
+            }
             $readCount++;
         }
 
         $zip->close();
 
         if ($readCount === 0) {
-            $this->skipped[] = $zipName.' (no code or text files were found inside)';
+            $this->skipped[] = $zipName.' (no readable files were found inside)';
         }
     }
 
@@ -159,7 +175,7 @@ class SubmissionReader
     {
         // Matches links like https://github.com/user/project or https://github.com/user/project/tree/main
         if (! preg_match('#^https?://(www\.)?github\.com/([^/]+)/([^/\#?]+)#i', $link, $match)) {
-            $this->skipped[] = $link.' (only public GitHub links can be opened, so this link should be checked by the company)';
+            $this->readWebLink($link);
             return;
         }
 
@@ -189,6 +205,107 @@ class SubmissionReader
         file_put_contents($tempFile, $response->body());
         $this->readZip('GitHub '.$owner.'/'.$repo, $tempFile);
         @unlink($tempFile);
+    }
+
+    /** Opens any public link: a web page, a file, or a Google Drive / Docs share link. */
+    private function readWebLink(string $link): void
+    {
+        $url = $this->directUrl($link);
+
+        try {
+            // Follow redirects by hand, so every address is checked first.
+            for ($step = 0; $step < 5; $step++) {
+                $parts = parse_url($url);
+                $scheme = strtolower($parts['scheme'] ?? '');
+                $host = $parts['host'] ?? '';
+                $ip = gethostbyname($host);
+
+                // Never let a link reach the server itself or a private network.
+                if (! in_array($scheme, ['http', 'https'], true)
+                    || ! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                    $this->skipped[] = $link.' (this address is not allowed or does not exist)';
+                    return;
+                }
+
+                $port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
+                $response = Http::timeout(30)
+                    ->withHeaders(['User-Agent' => 'TaskBridge'])
+                    ->withOptions([
+                        'allow_redirects' => false,
+                        'curl' => [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]],
+                        'progress' => function ($total, $done) {
+                            if ($done > self::MAX_ATTACHMENT_BYTES) {
+                                throw new \RuntimeException('too big');
+                            }
+                        },
+                    ])
+                    ->get($url);
+
+                if (! $response->redirect()) {
+                    break;
+                }
+                $url = (string) \GuzzleHttp\Psr7\UriResolver::resolve(
+                    new \GuzzleHttp\Psr7\Uri($url),
+                    new \GuzzleHttp\Psr7\Uri($response->header('Location'))
+                );
+            }
+        } catch (\Exception $e) {
+            $this->skipped[] = $link.' (the link could not be opened or is too big)';
+            return;
+        }
+
+        if (! $response->successful()) {
+            $this->skipped[] = $link.' (the link is private or does not work)';
+            return;
+        }
+
+        $body = $response->body();
+        $type = strtolower(trim(explode(';', $response->header('Content-Type'))[0]));
+
+        // A file that came from the link: find its type and read it like an upload.
+        $extension = array_search($type, self::ATTACHMENT_TYPES, true) ?: null;
+        if (str_starts_with($body, '%PDF')) {
+            $extension = 'pdf';
+        } elseif (str_starts_with($body, "PK\x03\x04")) {
+            $extension = str_contains($body, 'word/document.xml') ? 'docx' : 'zip';
+        }
+
+        if ($extension) {
+            $temp = tempnam(sys_get_temp_dir(), 'link');
+            file_put_contents($temp, $body);
+            $this->readFile('link.'.$extension, $temp);
+            @unlink($temp);
+            return;
+        }
+
+        if ($type === 'text/html') {
+            $body = preg_replace('#<(script|style)\b[^>]*>.*?</\1>#is', ' ', $body);
+            $body = html_entity_decode(strip_tags($body));
+            $body = preg_replace('/\s+/', ' ', $body);
+            // A login page or a page built only with JavaScript has almost no text.
+            if (strlen(trim($body)) < 200) {
+                $this->skipped[] = $link.' (no readable content: it may need a login or be built with JavaScript)';
+                return;
+            }
+        } elseif (! str_starts_with($type, 'text/') && $type !== 'application/json') {
+            $this->skipped[] = $link.' (this file type cannot be read)';
+            return;
+        }
+
+        $this->addText('Link: '.$link, $body);
+    }
+
+    /** Turns a Google share link into a link that gives the file itself. */
+    private function directUrl(string $link): string
+    {
+        if (preg_match('#drive\.google\.com/(file/d/|open\?id=)([\w-]+)#', $link, $m)) {
+            return 'https://drive.google.com/uc?export=download&id='.$m[2];
+        }
+        if (preg_match('#docs\.google\.com/(document|presentation|spreadsheets)/d/([\w-]+)#', $link, $m)) {
+            return "https://docs.google.com/{$m[1]}/d/{$m[2]}/export?format=pdf";
+        }
+
+        return $link;
     }
 
     /** Adds the text of one file, cut to the limits. */

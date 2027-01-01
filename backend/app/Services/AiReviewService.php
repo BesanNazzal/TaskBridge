@@ -39,6 +39,11 @@ class AiReviewService
 
         // Read the files and the GitHub link.
         $submission = $this->reader->read($task);
+        if (empty($submission['checked'])) {
+    throw new RuntimeException(
+        'No submitted files could be read: '.implode(', ', $submission['skipped'])
+    );
+}
 
         // The question for the AI, then the PDF files and images after it.
         $parts = [['text' => $this->buildPrompt($task, $submission)]];
