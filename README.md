@@ -224,7 +224,6 @@ After `php artisan migrate --seed`:
 
 | Role | Email | Password | Login page |
 |---|---|---|---|
-| Admin | `admin@masterpiece.com` | `Admin@12345` | `/admin/login` |
 | Company | `hello@nabd-digital.example` | `Password@123` | `/login` |
 | Student | `saif.smadi20@student.taskbridge.test` | `Password@123` | `/login` |
 | Student | `lina.haddad1@student.taskbridge.test` | `Password@123` | `/login` |
